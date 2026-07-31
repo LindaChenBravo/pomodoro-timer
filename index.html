@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🍅 番茄鐘 Pomodoro</title>
+<style>
+  :root {
+    --bg: #1a1523;
+    --card: #241b30;
+    --accent: #ff6347;
+    --accent-2: #4ecdc4;
+    --text: #f4f0fb;
+    --muted: #9a8fb0;
+    --ring: #3a2f4a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif;
+    background: radial-gradient(circle at 50% 0%, #2a1f38, var(--bg));
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .app {
+    background: var(--card);
+    border-radius: 28px;
+    padding: 40px 36px;
+    width: 100%;
+    max-width: 420px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+    text-align: center;
+  }
+  h1 { font-size: 24px; margin-bottom: 24px; letter-spacing: 1px; }
+  .modes {
+    display: flex;
+    gap: 8px;
+    background: #1c1428;
+    padding: 6px;
+    border-radius: 14px;
+    margin-bottom: 32px;
+  }
+  .modes button {
+    flex: 1;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    padding: 10px 8px;
+    border-radius: 10px;
+    font-size: 14px;
+    cursor: pointer;
+    transition: .2s;
+    font-family: inherit;
+  }
+  .modes button.active {
+    background: var(--accent);
+    color: #fff;
+    font-weight: 600;
+  }
+  .ring-wrap { position: relative; width: 260px; height: 260px; margin: 0 auto 32px; }
+  svg { transform: rotate(-90deg); }
+  .ring-bg { stroke: var(--ring); }
+  .ring-fg {
+    stroke: var(--accent);
+    stroke-linecap: round;
+    transition: stroke-dashoffset 1s linear, stroke .3s;
+  }
+  .time {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  .time .digits { font-size: 62px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .time .label { color: var(--muted); font-size: 14px; margin-top: 4px; }
+  .controls { display: flex; gap: 12px; justify-content: center; }
+  .controls button {
+    border: none;
+    padding: 14px 0;
+    border-radius: 14px;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    transition: .15s;
+  }
+  #startBtn {
+    flex: 2;
+    background: var(--accent);
+    color: #fff;
+  }
+  #startBtn:active { transform: scale(.97); }
+  #resetBtn {
+    flex: 1;
+    background: #33283f;
+    color: var(--text);
+  }
+  .count { margin-top: 24px; color: var(--muted); font-size: 14px; }
+  .count b { color: var(--accent-2); }
+  .custom {
+    margin-top: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    color: var(--muted);
+    font-size: 14px;
+  }
+  .custom input {
+    width: 64px;
+    background: #1c1428;
+    border: 1px solid var(--ring);
+    color: var(--text);
+    padding: 8px 10px;
+    border-radius: 10px;
+    font-size: 15px;
+    text-align: center;
+    font-family: inherit;
+  }
+  .custom input:focus { outline: none; border-color: var(--accent); }
+  .custom input:disabled { opacity: .4; cursor: not-allowed; }
+</style>
+</head>
+<body>
+  <div class="app">
+    <h1>🍅 番茄鐘</h1>
+    <div class="modes">
+      <button data-mode="work" class="active">專注 25</button>
+      <button data-mode="short">短休 5</button>
+      <button data-mode="long">長休 15</button>
+    </div>
+    <div class="ring-wrap">
+      <svg width="260" height="260">
+        <circle class="ring-bg" cx="130" cy="130" r="120" fill="none" stroke-width="14"/>
+        <circle class="ring-fg" cx="130" cy="130" r="120" fill="none" stroke-width="14"
+                stroke-dasharray="753.98" stroke-dashoffset="0"/>
+      </svg>
+      <div class="time">
+        <div class="digits" id="digits">25:00</div>
+        <div class="label" id="phase">準備開始</div>
+      </div>
+    </div>
+    <div class="controls">
+      <button id="startBtn">開始</button>
+      <button id="resetBtn">重置</button>
+    </div>
+    <div class="custom">
+      <label for="workInput">專注時間</label>
+      <input type="number" id="workInput" min="1" max="180" value="25">
+      <span>分鐘</span>
+    </div>
+    <div class="count">已完成番茄鐘：<b id="tally">0</b> 顆</div>
+  </div>
+
+<script>
+  const DURATIONS = { work: 25*60, short: 5*60, long: 15*60 };
+  const workInput = document.getElementById('workInput');
+  const LABELS = { work: '專注時間', short: '短休息', long: '長休息' };
+  const COLORS = { work: '#ff6347', short: '#4ecdc4', long: '#4ecdc4' };
+  const CIRC = 2 * Math.PI * 120;
+
+  let mode = 'work';
+  let remaining = DURATIONS[mode];
+  let total = DURATIONS[mode];
+  let timerId = null;
+  let running = false;
+  let tally = 0;
+
+  const digits = document.getElementById('digits');
+  const phase = document.getElementById('phase');
+  const startBtn = document.getElementById('startBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const ringFg = document.querySelector('.ring-fg');
+  const tallyEl = document.getElementById('tally');
+  const modeBtns = document.querySelectorAll('.modes button');
+
+  function fmt(s) {
+    const m = String(Math.floor(s/60)).padStart(2,'0');
+    const sec = String(s%60).padStart(2,'0');
+    return `${m}:${sec}`;
+  }
+
+  function render() {
+    digits.textContent = fmt(remaining);
+    phase.textContent = running ? LABELS[mode] : '準備開始';
+    const offset = CIRC * (1 - remaining/total);
+    ringFg.style.strokeDashoffset = offset;
+    ringFg.style.stroke = COLORS[mode];
+    document.title = `${fmt(remaining)} · 🍅 番茄鐘`;
+  }
+
+  function setMode(m) {
+    mode = m;
+    stop();
+    remaining = total = DURATIONS[m];
+    modeBtns.forEach(b => b.classList.toggle('active', b.dataset.mode === m));
+    render();
+  }
+
+  function tick() {
+    remaining--;
+    if (remaining <= 0) {
+      remaining = 0;
+      render();
+      finish();
+      return;
+    }
+    render();
+  }
+
+  function finish() {
+    stop();
+    beep();
+    if (mode === 'work') {
+      tally++;
+      tallyEl.textContent = tally;
+      setMode(tally % 4 === 0 ? 'long' : 'short');
+    } else {
+      setMode('work');
+    }
+  }
+
+  function start() {
+    if (running) return;
+    running = true;
+    startBtn.textContent = '暫停';
+    workInput.disabled = true;
+    timerId = setInterval(tick, 1000);
+    render();
+  }
+
+  function stop() {
+    running = false;
+    startBtn.textContent = '開始';
+    workInput.disabled = false;
+    clearInterval(timerId);
+    timerId = null;
+    render();
+  }
+
+  function reset() {
+    stop();
+    remaining = total = DURATIONS[mode];
+    render();
+  }
+
+  function beep() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      [0, 0.25, 0.5].forEach(t => {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.frequency.value = 880;
+        o.connect(g); g.connect(ctx.destination);
+        g.gain.setValueAtTime(0.001, ctx.currentTime + t);
+        g.gain.exponentialRampToValueAtTime(0.3, ctx.currentTime + t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.2);
+        o.start(ctx.currentTime + t);
+        o.stop(ctx.currentTime + t + 0.2);
+      });
+    } catch(e) {}
+  }
+
+  function applyCustomWork() {
+    let min = parseInt(workInput.value, 10);
+    if (isNaN(min) || min < 1) min = 1;
+    if (min > 180) min = 180;
+    workInput.value = min;
+    DURATIONS.work = min * 60;
+    if (mode === 'work' && !running) {
+      remaining = total = DURATIONS.work;
+      render();
+    }
+  }
+
+  startBtn.addEventListener('click', () => running ? stop() : start());
+  resetBtn.addEventListener('click', reset);
+  modeBtns.forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+  workInput.addEventListener('change', applyCustomWork);
+  workInput.addEventListener('input', applyCustomWork);
+
+  ringFg.setAttribute('stroke-dasharray', CIRC);
+  render();
+</script>
+</body>
+</html>
