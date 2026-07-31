@@ -102,6 +102,27 @@
   }
   .count { margin-top: 24px; color: var(--muted); font-size: 14px; }
   .count b { color: var(--accent-2); }
+  .tomatoes {
+    margin-top: 14px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+    min-height: 30px;
+  }
+  .tomatoes .empty { color: var(--muted); font-size: 13px; opacity: .7; }
+  .tomatoes span.pop {
+    font-size: 26px;
+    line-height: 1;
+    animation: pop .4s ease-out;
+    cursor: default;
+  }
+  .tomatoes span.gold { filter: hue-rotate(20deg) saturate(1.6) brightness(1.15); }
+  @keyframes pop {
+    0% { transform: scale(0) rotate(-30deg); opacity: 0; }
+    60% { transform: scale(1.25) rotate(8deg); }
+    100% { transform: scale(1) rotate(0); opacity: 1; }
+  }
   .custom {
     margin-top: 20px;
     display: flex;
@@ -155,6 +176,7 @@
       <span>分鐘</span>
     </div>
     <div class="count">已完成番茄鐘：<b id="tally">0</b> 顆</div>
+    <div class="tomatoes" id="tomatoes"><span class="empty">開始你的第一顆番茄吧</span></div>
   </div>
 
 <script>
@@ -177,7 +199,18 @@
   const resetBtn = document.getElementById('resetBtn');
   const ringFg = document.querySelector('.ring-fg');
   const tallyEl = document.getElementById('tally');
+  const tomatoesEl = document.getElementById('tomatoes');
   const modeBtns = document.querySelectorAll('.modes button');
+
+  function addTomato() {
+    const empty = tomatoesEl.querySelector('.empty');
+    if (empty) empty.remove();
+    const t = document.createElement('span');
+    t.className = 'pop' + (tally % 4 === 0 ? ' gold' : '');
+    t.textContent = '🍅';
+    t.title = '第 ' + tally + ' 顆';
+    tomatoesEl.appendChild(t);
+  }
 
   function fmt(s) {
     const m = String(Math.floor(s/60)).padStart(2,'0');
@@ -219,6 +252,7 @@
     if (mode === 'work') {
       tally++;
       tallyEl.textContent = tally;
+      addTomato();
       setMode(tally % 4 === 0 ? 'long' : 'short');
     } else {
       setMode('work');
