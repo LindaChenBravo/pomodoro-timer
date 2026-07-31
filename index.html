@@ -56,9 +56,10 @@
     font-family: inherit;
   }
   .modes button.active {
-    background: var(--accent);
+    background: var(--current, var(--accent));
     color: #fff;
     font-weight: 600;
+    transition: background .3s;
   }
   .ring-wrap { position: relative; width: 260px; height: 260px; margin: 0 auto 32px; }
   svg { transform: rotate(-90deg); }
@@ -91,8 +92,9 @@
   }
   #startBtn {
     flex: 2;
-    background: var(--accent);
+    background: var(--current, var(--accent));
     color: #fff;
+    transition: background .3s;
   }
   #startBtn:active { transform: scale(.97); }
   #resetBtn {
@@ -224,6 +226,7 @@
     const offset = CIRC * (1 - remaining/total);
     ringFg.style.strokeDashoffset = offset;
     ringFg.style.stroke = COLORS[mode];
+    document.documentElement.style.setProperty('--current', COLORS[mode]);
     document.title = `${fmt(remaining)} · 🍅 番茄鐘`;
   }
 
